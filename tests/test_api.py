@@ -146,3 +146,40 @@ def test_borrow_and_return_api_transition():
     availability = client.get("/books/1/availability")
     assert availability.json()["available_copies"] == 1
     client.close()
+
+
+def test_reservation_websocket_sends_initial_state_and_status_updates():
+    client, session_factory = make_api_client()
+    with session_factory.begin() as session:
+        user = User(name="Test User", email="websocket@example.com")
+        book = Book(
+            title="WebSocket Book",
+            author="Test Author",
+            isbn="WEBSOCKET-ISBN",
+            total_copies=1,
+            available_copies=1,
+        )
+        session.add_all([user, book])
+        session.flush()
+        reservation = Reservation(user_id=user.id, book_id=book.id, status="Pending")
+        session.add(reservation)
+        session.flush()
+        reservation_id = reservation.id
+
+    with session_factory() as session:
+        assert process_reservation(session, reservation_id) == "Reserved"
+
+    with client.websocket_connect(f"/ws/reservations/{reservation_id}") as websocket:
+        initial = websocket.receive_json()
+        assert initial["reservation_id"] == reservation_id
+        assert initial["status"] == "Reserved"
+
+        borrow = client.post(f"/reservations/{reservation_id}/borrow")
+        assert borrow.status_code == 200
+        assert websocket.receive_json()["status"] == "Borrowed"
+
+        returned = client.post(f"/reservations/{reservation_id}/return")
+        assert returned.status_code == 200
+        assert websocket.receive_json()["status"] == "Returned"
+
+    client.close()

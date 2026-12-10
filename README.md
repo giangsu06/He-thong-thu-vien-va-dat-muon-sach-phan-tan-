@@ -1,6 +1,6 @@
 # He thong thu vien va dat muon sach phan tan
 
-Du an mau theo De tai 20, gom REST API (FastAPI), PostgreSQL, RabbitMQ va worker xu ly yeu cau dat muon bat dong bo.
+Du an mau theo De tai 20, gom REST API (FastAPI), PostgreSQL, RabbitMQ va worker xu ly yeu cau dat muon bat dong bo. WebSocket gui cap nhat trang thai dat muon theo thoi gian thuc; RabbitMQ fanout exchange chuyen su kien tu worker sang API.
 
 ## Chay toan bo bang Docker
 
@@ -22,6 +22,7 @@ Du lieu thu nghiem duoc tao khi API khoi dong: hai nguoi dung (ID 1, 2) va ba da
 - Tao sach va nguoi dung.
 - Gui yeu cau dat muon; trang thai ban dau la `Pending`.
 - Worker kiem tra ton kho, giam so ban con va chuyen sang `Reserved`, hoac chuyen sang `Rejected` neu het sach.
+- Theo doi thay doi trang thai qua WebSocket tai `/ws/reservations/{reservation_id}`; khi ket noi, client nhan trang thai hien tai, sau do nhan cac cap nhat `Reserved`, `Rejected`, `Borrowed` va `Returned`.
 - Message loi du lieu bi loai bo; loi xu ly tam thoi duoc dua lai vao queue de thu lai, tranh mat yeu cau.
 - Tra cuu trang thai yeu cau va danh sach yeu cau cua mot nguoi dung.
 - Chuyen `Reserved` sang `Borrowed`; chuyen `Borrowed` sang `Returned` va cong lai ton kho.
@@ -55,6 +56,22 @@ curl -X POST http://localhost:8000/reservations \
 ```
 
 Phan hoi tra ve ma yeu cau va trang thai `Pending`. Worker xu ly bat dong bo; goi `GET /reservations/{id}` de xem ket qua. Khi da `Reserved`, co the goi endpoint `/borrow`, sau do `/return`.
+
+## Theo doi trang thai bang WebSocket
+
+Sau khi tao yeu cau dat muon, ket noi WebSocket theo ma yeu cau:
+
+```javascript
+const reservationId = 1;
+const socket = new WebSocket(`ws://localhost:8000/ws/reservations/${reservationId}`);
+
+socket.onmessage = (event) => {
+  const update = JSON.parse(event.data);
+  console.log(`${update.reservation_id}: ${update.status} at ${update.updated_at}`);
+};
+```
+
+Thong diep dau tien la trang thai hien tai. Cac cap nhat sau duoc worker phat qua RabbitMQ va API chuyen tiep toi cac client dang theo doi. WebSocket la kenh thong bao tam thoi; dung REST `GET /reservations/{id}` de doc lai trang thai neu client bi mat ket noi.
 
 ## Chay test nghiep vu
 

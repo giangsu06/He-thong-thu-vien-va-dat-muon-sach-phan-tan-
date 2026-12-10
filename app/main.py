@@ -1,6 +1,9 @@
+import asyncio
+import logging
+import threading
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +24,15 @@ from app.services import (
     borrow_reservation,
     return_reservation,
 )
+from app.realtime import (
+    consume_status_events,
+    create_status_message,
+    reservation_status_hub,
+    send_status_updates,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 def initialize_database() -> None:
@@ -46,7 +58,21 @@ def initialize_database() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_database()
-    yield
+    stop_event = threading.Event()
+    ready_event = threading.Event()
+    consumer = threading.Thread(
+        target=consume_status_events,
+        args=(asyncio.get_running_loop(), stop_event, ready_event),
+        daemon=True,
+    )
+    consumer.start()
+    try:
+        if not await asyncio.to_thread(ready_event.wait, 5):
+            logger.warning("RabbitMQ status listener is not ready; WebSocket worker updates may be delayed")
+        yield
+    finally:
+        stop_event.set()
+        consumer.join(timeout=5)
 
 
 app = FastAPI(
@@ -155,6 +181,42 @@ def list_user_reservations(user_id: int, session: Session = Depends(get_session)
     return session.scalars(statement).all()
 
 
+@app.websocket("/ws/reservations/{reservation_id}")
+async def watch_reservation(
+    websocket: WebSocket,
+    reservation_id: int,
+    session: Session = Depends(get_session),
+):
+    await websocket.accept()
+    queue = reservation_status_hub.subscribe(reservation_id)
+    sender = None
+    try:
+        reservation = session.get(Reservation, reservation_id)
+        if reservation is None:
+            await websocket.send_json({"error": "Khong tim thay yeu cau dat muon"})
+            await websocket.close(code=4404)
+            return
+
+        await websocket.send_json(create_status_message(reservation.id, reservation.status))
+        sender = asyncio.create_task(send_status_updates(websocket, queue))
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if sender is not None:
+            sender.cancel()
+            try:
+                await sender
+            except asyncio.CancelledError:
+                pass
+            except WebSocketDisconnect:
+                pass
+        reservation_status_hub.unsubscribe(reservation_id, queue)
+
+
 def update_reservation_status(reservation_id: int, action: str, session: Session):
     try:
         reservation = borrow_reservation(session, reservation_id) if action == "borrow" else return_reservation(session, reservation_id)
@@ -162,6 +224,7 @@ def update_reservation_status(reservation_id: int, action: str, session: Session
         raise HTTPException(status_code=404, detail="Khong tim thay yeu cau dat muon")
     except InvalidReservationTransition:
         raise HTTPException(status_code=409, detail="Trang thai hien tai khong cho phep thao tac nay")
+    reservation_status_hub.publish(create_status_message(reservation.id, reservation.status))
     return reservation
 
 

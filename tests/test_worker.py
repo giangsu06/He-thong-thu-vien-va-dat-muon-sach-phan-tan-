@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 from app.services import ReservationNotFound
@@ -8,12 +9,19 @@ class FakeChannel:
     def __init__(self):
         self.acknowledgements = []
         self.rejections = []
+        self.published_events = []
 
     def basic_ack(self, delivery_tag):
         self.acknowledgements.append(delivery_tag)
 
     def basic_nack(self, delivery_tag, requeue):
         self.rejections.append((delivery_tag, requeue))
+
+    def exchange_declare(self, exchange, exchange_type, durable):
+        self.exchange = (exchange, exchange_type, durable)
+
+    def basic_publish(self, exchange, routing_key, body, properties):
+        self.published_events.append((exchange, routing_key, json.loads(body)))
 
 
 class FakeSession:
@@ -48,6 +56,8 @@ def test_worker_acknowledges_successfully_processed_message(monkeypatch):
 
     assert channel.acknowledgements == [10]
     assert channel.rejections == []
+    assert channel.published_events[0][2]["reservation_id"] == 1
+    assert channel.published_events[0][2]["status"] == "Reserved"
 
 
 def test_worker_drops_invalid_or_missing_reservation_messages(monkeypatch):

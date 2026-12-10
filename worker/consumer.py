@@ -6,9 +6,10 @@ import time
 import pika
 from sqlalchemy import select
 
-from app.config import RABBITMQ_URL, RESERVATION_QUEUE
+from app.config import RABBITMQ_URL, RESERVATION_QUEUE, RESERVATION_STATUS_EXCHANGE
 from app.db import Base, SessionLocal, engine
 from app.models import OutboxEvent
+from app.realtime import create_status_message
 from app.services import ReservationNotFound, process_reservation
 
 
@@ -22,6 +23,20 @@ def connect_rabbitmq():
     channel = connection.channel()
     channel.queue_declare(queue=RESERVATION_QUEUE, durable=True)
     return connection, channel
+
+
+def publish_status_event(channel, reservation_id: int, status: str) -> None:
+    channel.exchange_declare(
+        exchange=RESERVATION_STATUS_EXCHANGE,
+        exchange_type="fanout",
+        durable=True,
+    )
+    channel.basic_publish(
+        exchange=RESERVATION_STATUS_EXCHANGE,
+        routing_key="",
+        body=json.dumps(create_status_message(reservation_id, status)),
+        properties=pika.BasicProperties(delivery_mode=1, content_type="application/json"),
+    )
 
 
 def dispatch_outbox() -> None:
@@ -63,6 +78,7 @@ def handle_message(channel, method, properties, body) -> None:
     try:
         with SessionLocal() as session:
             result = process_reservation(session, reservation_id)
+        publish_status_event(channel, reservation_id, result)
     except ReservationNotFound:
         logger.warning("Khong tim thay yeu cau #%s; bo qua message", reservation_id)
         channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
