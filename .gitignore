@@ -3,3 +3,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/

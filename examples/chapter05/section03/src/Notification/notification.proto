@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+option csharp_namespace = "EduSubmit.Notification";
+
+package edusubmit.notification;
+
+service NotificationService {
+  rpc SendNotification (SendNotificationRequest) returns (SendNotificationReply);
+  rpc WatchNotifications (WatchNotificationsRequest) returns (stream NotificationEvent);
+}
+
+message SendNotificationRequest {
+  string user_id = 1;
+  string title = 2;
+  string message = 3;
+}
+
+message SendNotificationReply {
+  string notification_id = 1;
+  bool accepted = 2;
+}
+
+message WatchNotificationsRequest {
+  string user_id = 1;
+}
+
+message NotificationEvent {
+  string notification_id = 1;
+  string title = 2;
+  string message = 3;
+  int64 created_at_unix = 4;
+}
