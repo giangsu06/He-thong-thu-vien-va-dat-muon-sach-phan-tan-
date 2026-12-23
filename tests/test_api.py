@@ -54,6 +54,19 @@ def test_health_and_books_api():
     client.close()
 
 
+def test_root_interface_and_users_api():
+    client, session_factory = make_api_client()
+    with session_factory.begin() as session:
+        session.add(User(name="Test Interface User", email="interface@example.com"))
+
+    assert client.get("/").status_code == 200
+    assert "text/html" in client.get("/").headers["content-type"]
+    users = client.get("/users")
+    assert users.status_code == 200
+    assert users.json()[0]["name"] == "Test Interface User"
+    client.close()
+
+
 def test_create_reservation_and_user_reservations_api():
     client, session_factory = make_api_client()
     with session_factory.begin() as session:

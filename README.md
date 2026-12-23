@@ -14,6 +14,8 @@ API: <http://localhost:8000>
 Swagger UI: <http://localhost:8000/docs>  
 RabbitMQ Management: <http://localhost:15672> (tai khoan `library`, mat khau `library`)
 
+Giao dien thu vien: <http://localhost:8000/>
+
 Du lieu thu nghiem duoc tao khi API khoi dong: hai nguoi dung (ID 1, 2) va ba dau sach (ID 1-3). API va worker dung chung PostgreSQL. Yeu cau dat muon duoc ghi cung outbox trong mot giao dich, sau do worker day vao RabbitMQ va cap nhat trang thai.
 
 ## Chuc nang
@@ -93,3 +95,7 @@ Test bao phu dat thanh cong, het ton, chuyen trang thai, du lieu can du va xu ly
 - Email nguoi dung phai dung dinh dang; ten, ten sach, tac gia va ISBN khong duoc de trong hoac chi gom khoang trang.
 
 Docker Compose la cach chay day du ca PostgreSQL va RabbitMQ.
+
+## Tai lieu chuong 6
+
+Noi dung ly thuyet va huong dan thuc hanh tuy day du cua chuong 6 duoc viet tai [CHAPTER06.md](./CHAPTER06.md).

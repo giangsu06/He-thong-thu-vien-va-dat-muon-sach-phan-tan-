@@ -4,9 +4,12 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from pathlib import Path
 
 from app.db import Base, SessionLocal, engine
 from app.models import Book, OutboxEvent, Reservation, User
@@ -82,6 +85,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def serve_interface():
+    return FileResponse(STATIC_DIR / "index.html")
+
 
 def get_session():
     with SessionLocal() as session:
@@ -147,6 +158,16 @@ def create_user(payload: UserCreate, session: Session = Depends(get_session)):
         raise HTTPException(status_code=409, detail="Email da duoc su dung")
     session.refresh(user)
     return user
+
+
+@app.get("/users", response_model=list[UserRead])
+def list_users(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+    session: Session = Depends(get_session),
+):
+    statement = select(User).order_by(User.id).offset(offset).limit(limit)
+    return session.scalars(statement).all()
 
 
 @app.post("/reservations", response_model=ReservationRead, status_code=status.HTTP_202_ACCEPTED)

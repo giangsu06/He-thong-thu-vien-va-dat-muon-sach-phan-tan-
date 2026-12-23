@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17231d">
+  <title>LibraryOS - Thu Vien So</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="LibraryOS">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 18.5v2Z"/></svg>
+        </span>
+        <span>
+          <strong>Library<span>OS</span></strong>
+          <small>QUẢN LÝ THƯ VIỆN</small>
+        </span>
+      </a>
+
+      <nav class="nav-list" aria-label="Điều hướng">
+        <button class="nav-item active" data-section="catalog">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+          <span>Tổng quan</span>
+        </button>
+        <button class="nav-item" data-section="catalog">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z"/><path d="M8 7h8M8 11h6"/></svg>
+          <span>Kho sách</span>
+        </button>
+        <button class="nav-item" data-section="reservations">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Yêu cầu mượn</span>
+          <span class="nav-count" id="reservationCount">0</span>
+        </button>
+        <button class="nav-item" type="button" onclick="showToast('Chức năng quản lý người dùng đang mở rộng')">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.13a4 4 0 0 1 0 7.75M22 21a7 7 0 0 0-5-6.7"/></svg>
+          <span>Người dùng</span>
+        </button>
+        <button class="nav-item" type="button" onclick="showToast('Báo cáo thống kê đang mở rộng')">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <span>Báo cáo</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="system-dot"></span>
+        <div>
+          <strong>Hệ thống hoạt động</strong>
+          <small id="systemStatus">REST API đang kết nối</small>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="page-heading">
+          <p id="breadcrumb">HỆ THỐNG / TỔNG QUAN</p>
+          <h1 id="pageTitle">Tổng quan thư viện</h1>
+        </div>
+        <div class="topbar-actions">
+          <label class="global-search" for="searchInput">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="searchInput" type="search" placeholder="Tìm kiếm sách, tác giả...">
+            <kbd>⌘ K</kbd>
+          </label>
+          <button class="icon-button" id="refreshButton" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">
+            <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 4v7h-7"/></svg>
+          </button>
+          <label class="profile-select">
+            <span class="avatar" id="profileAvatar">A</span>
+            <select id="userSelect" aria-label="Tài khoản đang dùng">
+              <option value="1">Người dùng #1</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <section id="catalogSection" class="page-section">
+        <div class="library-hero">
+          <div class="hero-copy">
+            <p class="hero-kicker">THƯ VIỆN SỐ</p>
+            <h2>Mở kho tri thức,<br>mở rộng hành trình đọc</h2>
+            <p>Khám phá sách, theo dõi tình trạng sẵn có và gửi yêu cầu mượn trực tuyến.</p>
+            <button class="hero-button" type="button" onclick="searchInput.focus()">Khám phá ngay</button>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-shelf"></div>
+            <div class="hero-book hero-book-one"></div>
+            <div class="hero-book hero-book-two"></div>
+            <div class="hero-book hero-book-three"></div>
+            <div class="hero-leaf leaf-one"></div>
+            <div class="hero-leaf leaf-two"></div>
+          </div>
+        </div>
+
+        <div class="quick-actions" aria-label="Tính năng nhanh">
+          <button type="button" onclick="searchInput.focus()">
+            <span class="quick-icon blue">⌕</span>
+            <span><strong>Tìm sách</strong><small>Tra cứu kho sách</small></span>
+          </button>
+          <button type="button" onclick="document.querySelector('[data-section=reservations]').click()">
+            <span class="quick-icon green">✓</span>
+            <span><strong>Yêu cầu mượn</strong><small>Theo dõi trạng thái</small></span>
+          </button>
+          <button type="button" onclick="document.querySelector('#addBookButton').click()">
+            <span class="quick-icon orange">＋</span>
+            <span><strong>Thêm đầu sách</strong><small>Cập nhật thư viện</small></span>
+          </button>
+          <button type="button" onclick="showToast('Tin tức thư viện đang được cập nhật')">
+            <span class="quick-icon purple">▥</span>
+            <span><strong>Tin tức</strong><small>Bản tin mới nhất</small></span>
+          </button>
+        </div>
+
+        <div class="welcome-row">
+          <div>
+            <p class="overline">KHU VỰC QUẢN TRỊ</p>
+            <h2>Chào mừng trở lại</h2>
+            <p>Theo dõi trạng thái kho sách và yêu cầu mượn theo thời gian thực.</p>
+          </div>
+          <button class="primary-button" id="addBookButton">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Thêm đầu sách
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-icon sage">
+              <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z"/><path d="M8 7h8M8 11h6"/></svg>
+            </div>
+            <div>
+              <span>Tổng đầu sách</span>
+              <strong id="statBooks">0</strong>
+            </div>
+            <span class="stat-trend">Kho sách</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-icon amber">
+              <svg viewBox="0 0 24 24"><path d="M3 12h18M5 12v7h14v-7M7 12V7a5 5 0 0 1 10 0v5"/></svg>
+            </div>
+            <div>
+              <span>Bản đang có</span>
+              <strong id="statAvailable">0</strong>
+            </div>
+            <span class="stat-trend">Sẵn sàng</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-icon blue">
+              <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <span>Yêu cầu mượn</span>
+              <strong id="statReservations">0</strong>
+            </div>
+            <span class="stat-trend">Tất cả trạng thái</span>
+          </article>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <div>
+              <p class="overline">BỘ SƯU TẬP</p>
+              <h2>Kho sách</h2>
+            </div>
+            <span id="bookCount" class="result-count">0 đầu sách</span>
+          </div>
+          <div class="book-table" id="bookGrid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="reservationsSection" class="page-section hidden">
+        <div class="welcome-row compact">
+          <div>
+            <p class="overline">DANH SÁCH CÁ NHÂN</p>
+            <h2>Yêu cầu mượn</h2>
+            <p>Theo dõi toàn bộ yêu cầu của tài khoản đang chọn.</p>
+          </div>
+        </div>
+        <div class="content-card">
+          <div class="card-header">
+            <div>
+              <p class="overline">LỊCH SỬ GIAO DỊCH</p>
+              <h2>Các yêu cầu gần đây</h2>
+            </div>
+            <span id="reservationSummary" class="result-count">0 yêu cầu</span>
+          </div>
+          <div class="reservation-table" id="reservationList" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="bookDialog">
+    <form id="bookForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <p class="overline">CẬP NHẬT KHO</p>
+          <h2>Thêm đầu sách mới</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="form-grid">
+        <label>Tên sách<input name="title" required placeholder="Ví dụ: Atomic Habits"></label>
+        <label>Tác giả<input name="author" required placeholder="Nhập tên tác giả"></label>
+        <label>Mã ISBN<input name="isbn" required placeholder="9780000000000"></label>
+        <label>Số bản hiện có<input name="total_copies" type="number" min="0" value="1" required></label>
+      </div>
+      <p class="form-error" id="bookFormError"></p>
+      <div class="dialog-actions">
+        <button class="secondary-button" type="button" data-close-dialog>Hủy</button>
+        <button class="primary-button" type="submit">Lưu vào kho</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
