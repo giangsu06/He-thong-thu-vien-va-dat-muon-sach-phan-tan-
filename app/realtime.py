@@ -3,15 +3,22 @@ import json
 import logging
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pika
 from fastapi import WebSocket
 
-from app.config import RABBITMQ_URL, RESERVATION_STATUS_EXCHANGE
+from app.config import (
+    NOTIFICATION_QUEUE,
+    RABBITMQ_URL,
+    RESERVATION_EVENT_EXCHANGE,
+    RESERVATION_STATUS_ROUTING_KEY,
+)
 
 
 logger = logging.getLogger(__name__)
 VALID_RESERVATION_STATUSES = {"Pending", "Reserved", "Rejected", "Borrowed", "Returned"}
+NOTIFICATION_HISTORY = Path(__file__).resolve().parent / "notification_history.json"
 
 
 def create_status_message(reservation_id: int, status: str) -> dict:
@@ -60,6 +67,33 @@ class ReservationStatusHub:
 reservation_status_hub = ReservationStatusHub()
 
 
+class NotificationStore:
+    def __init__(self) -> None:
+        self._items: dict[int, dict] = {}
+
+    def save(self, message: dict) -> None:
+        reservation_id = message["reservation_id"]
+        try:
+            history = []
+            if NOTIFICATION_HISTORY.exists():
+                history = json.loads(NOTIFICATION_HISTORY.read_text(encoding="utf-8"))
+            history.append(message)
+            NOTIFICATION_HISTORY.write_text(
+                json.dumps(history, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except (OSError, json.JSONDecodeError) as error:
+            logger.error("Khong the ghi lich su thong bao: %s", error)
+            raise
+        self._items[reservation_id] = message
+
+    def get(self, reservation_id: int) -> dict | None:
+        return self._items.get(reservation_id)
+
+
+notification_store = NotificationStore()
+
+
 async def send_status_updates(websocket: WebSocket, queue: asyncio.Queue) -> None:
     while True:
         await websocket.send_json(await queue.get())
@@ -91,12 +125,17 @@ def consume_status_events(
             connection = pika.BlockingConnection(pika.URLParameters(RABBITMQ_URL))
             channel = connection.channel()
             channel.exchange_declare(
-                exchange=RESERVATION_STATUS_EXCHANGE,
-                exchange_type="fanout",
+                exchange=RESERVATION_EVENT_EXCHANGE,
+                exchange_type="topic",
                 durable=True,
             )
-            queue_name = channel.queue_declare(queue="", exclusive=True, auto_delete=True).method.queue
-            channel.queue_bind(exchange=RESERVATION_STATUS_EXCHANGE, queue=queue_name)
+            channel.queue_declare(queue=NOTIFICATION_QUEUE, durable=True)
+            channel.queue_bind(
+                exchange=RESERVATION_EVENT_EXCHANGE,
+                queue=NOTIFICATION_QUEUE,
+                routing_key=RESERVATION_STATUS_ROUTING_KEY,
+            )
+            channel.basic_qos(prefetch_count=1)
             ready_event.set()
 
             def on_message(channel, method, properties, body):
@@ -108,6 +147,11 @@ def consume_status_events(
                     return
 
                 try:
+                    notification_store.save(message)
+                except Exception:
+                    channel.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+                    return
+                try:
                     loop.call_soon_threadsafe(reservation_status_hub.publish, message)
                 except RuntimeError:
                     logger.exception("Khong the gui status event vao event loop")
@@ -115,8 +159,8 @@ def consume_status_events(
                     return
                 channel.basic_ack(delivery_tag=method.delivery_tag)
 
-            channel.basic_consume(queue=queue_name, on_message_callback=on_message)
-            logger.info("API dang lang nghe exchange %s", RESERVATION_STATUS_EXCHANGE)
+            channel.basic_consume(queue=NOTIFICATION_QUEUE, on_message_callback=on_message)
+            logger.info("API dang lang nghe notification queue %s", NOTIFICATION_QUEUE)
             while not stop_event.is_set() and connection.is_open:
                 connection.process_data_events(time_limit=1)
         except Exception:

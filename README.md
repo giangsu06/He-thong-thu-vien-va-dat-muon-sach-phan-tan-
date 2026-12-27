@@ -99,3 +99,12 @@ Docker Compose la cach chay day du ca PostgreSQL va RabbitMQ.
 ## Tai lieu chuong 6
 
 Noi dung ly thuyet va huong dan thuc hanh tuy day du cua chuong 6 duoc viet tai [CHAPTER06.md](./CHAPTER06.md).
+
+## Tai lieu chuong 7
+
+Chuong 7 mo rong chuong 6 voi topic exchange, pub/sub va hai subscriber rieng biet:
+
+- `library.notifications.reservation-status`: luu thong bao, day WebSocket va ACK sau khi xu ly.
+- `library.analytics.reservation-events`: ghi log ca hai su kien `reservation.received` va `reservation.status_changed`.
+
+Noi dung ly thuyet, bai tap va bai thuc hanh duoc viet tai [CHAPTER07.md](./CHAPTER07.md).

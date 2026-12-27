@@ -30,6 +30,7 @@ from app.services import (
 from app.realtime import (
     consume_status_events,
     create_status_message,
+    notification_store,
     reservation_status_hub,
     send_status_updates,
 )
@@ -102,6 +103,14 @@ def get_session():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/notifications/{reservation_id}")
+def get_notification(reservation_id: int):
+    notification = notification_store.get(reservation_id)
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Chua co thong bao cho yeu cau nay")
+    return notification
 
 
 @app.get("/books", response_model=list[BookRead])

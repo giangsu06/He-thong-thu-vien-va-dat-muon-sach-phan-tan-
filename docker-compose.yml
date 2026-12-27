@@ -25,6 +25,15 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  analytics:
+    build: .
+    command: python -m analytics.consumer
+    environment:
+      RABBITMQ_URL: amqp://library:library@rabbitmq:5672/%2F
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   db:
     image: postgres:16-alpine
     environment:

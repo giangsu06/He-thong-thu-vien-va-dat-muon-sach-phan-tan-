@@ -6,7 +6,13 @@ import time
 import pika
 from sqlalchemy import select
 
-from app.config import RABBITMQ_URL, RESERVATION_QUEUE, RESERVATION_STATUS_EXCHANGE
+from app.config import (
+    RABBITMQ_URL,
+    RESERVATION_EVENT_EXCHANGE,
+    RESERVATION_QUEUE,
+    RESERVATION_RECEIVED_ROUTING_KEY,
+    RESERVATION_STATUS_ROUTING_KEY,
+)
 from app.db import Base, SessionLocal, engine
 from app.models import OutboxEvent
 from app.realtime import create_status_message
@@ -25,17 +31,25 @@ def connect_rabbitmq():
     return connection, channel
 
 
-def publish_status_event(channel, reservation_id: int, status: str) -> None:
+def publish_event(channel, routing_key: str, event: dict) -> None:
     channel.exchange_declare(
-        exchange=RESERVATION_STATUS_EXCHANGE,
-        exchange_type="fanout",
+        exchange=RESERVATION_EVENT_EXCHANGE,
+        exchange_type="topic",
         durable=True,
     )
     channel.basic_publish(
-        exchange=RESERVATION_STATUS_EXCHANGE,
-        routing_key="",
-        body=json.dumps(create_status_message(reservation_id, status)),
-        properties=pika.BasicProperties(delivery_mode=1, content_type="application/json"),
+        exchange=RESERVATION_EVENT_EXCHANGE,
+        routing_key=routing_key,
+        body=json.dumps(event),
+        properties=pika.BasicProperties(delivery_mode=2, content_type="application/json"),
+    )
+
+
+def publish_status_event(channel, reservation_id: int, status: str) -> None:
+    publish_event(
+        channel,
+        RESERVATION_STATUS_ROUTING_KEY,
+        create_status_message(reservation_id, status),
     )
 
 
@@ -49,6 +63,20 @@ def dispatch_outbox() -> None:
                 for event in events:
                     connection, channel = connect_rabbitmq()
                     channel.confirm_delivery()
+                    channel.exchange_declare(
+                        exchange=RESERVATION_EVENT_EXCHANGE,
+                        exchange_type="topic",
+                        durable=True,
+                    )
+                    channel.basic_publish(
+                        exchange=RESERVATION_EVENT_EXCHANGE,
+                        routing_key=RESERVATION_RECEIVED_ROUTING_KEY,
+                        body=json.dumps({
+                            "reservation_id": event.reservation_id,
+                            "occurred_at": event.created_at.isoformat(),
+                        }),
+                        properties=pika.BasicProperties(delivery_mode=2, content_type="application/json"),
+                    )
                     channel.basic_publish(
                         exchange="",
                         routing_key=RESERVATION_QUEUE,

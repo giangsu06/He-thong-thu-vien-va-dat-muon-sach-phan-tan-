@@ -76,3 +76,18 @@ def test_worker_drops_invalid_or_missing_reservation_messages(monkeypatch):
     consumer.handle_message(channel, SimpleNamespace(delivery_tag=10), None, b'{"reservation_id":99}')
     assert channel.rejections == [(8, False), (9, False), (10, False)]
     assert channel.acknowledgements == []
+
+
+def test_status_event_is_published_to_topic_exchange():
+    channel = FakeChannel()
+
+    consumer.publish_status_event(channel, 1, "Reserved")
+
+    assert channel.exchange == (
+        "library.events",
+        "topic",
+        True,
+    )
+    assert channel.published_events[0][0] == "library.events"
+    assert channel.published_events[0][1] == "reservation.status_changed"
+    assert channel.published_events[0][2]["reservation_id"] == 1
